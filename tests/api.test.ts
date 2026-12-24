@@ -224,6 +224,17 @@ describe("cf-tempmail-api", () => {
     const tooLong = await request<ErrorBody>(env, `/api/generate?domain=${tooLongDomain}`);
     expect(tooLong.status).toBe(400);
     expect(tooLong.body.code).toBe("invalid_domain");
+
+    const maxDomain = ["a".repeat(63), "a".repeat(63), "a".repeat(63), "a".repeat(47)].join(".");
+    expect(maxDomain).toHaveLength(239);
+    const max = await request<GenerateBody>(env, `/api/generate?domain=${maxDomain}`);
+    expect(max.status).toBe(200);
+    expect(max.body.address).toHaveLength(254);
+
+    const overMaxDomain = `${maxDomain}a`;
+    const overMax = await request<ErrorBody>(env, `/api/generate?domain=${overMaxDomain}`);
+    expect(overMax.status).toBe(400);
+    expect(overMax.body.code).toBe("invalid_domain");
   });
 
   it("stores parsed email content", async () => {

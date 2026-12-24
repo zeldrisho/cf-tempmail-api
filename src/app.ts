@@ -14,6 +14,10 @@ const DOMAIN_PATTERN =
 
 const LOCAL_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 
+// Random local parts are `tmp-` plus 10 characters (14), so the domain must
+// stay within 254 - 14 - 1 (`@`) = 239 characters for a valid SMTP address.
+const MAX_DOMAIN_LENGTH = 239;
+
 function constantTimeEqual(left: string, right: string): boolean {
   const encoder = new TextEncoder();
   const a = encoder.encode(left);
@@ -121,7 +125,7 @@ export function createApp() {
       );
     }
 
-    if (domain.length > 253 || !DOMAIN_PATTERN.test(domain)) {
+    if (domain.length > MAX_DOMAIN_LENGTH || !DOMAIN_PATTERN.test(domain)) {
       return c.json({ error: "Invalid domain.", code: "invalid_domain" }, 400);
     }
 
