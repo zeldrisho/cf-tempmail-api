@@ -10,6 +10,8 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+.cloudflare
+.wrangler
 *.local
 
 # Editor directories and files
@@ -27,3 +29,5 @@ dist-ssr
 .env
 .env.*
 !.env.example
+.dev.vars*
+!.dev.vars.example

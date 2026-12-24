@@ -33,3 +33,7 @@ release. Add a tool name to select part of the graph. For example, run
 - [ ] If setup, runtime, or package-manager behavior looks wrong, run `vp env doctor` and include its output when asking for help.
 
 <!--VITE PLUS END-->
+
+## Cloudflare CLI (`cf`)
+
+Use the project-local Cloudflare CLI through Vite+: run `vp exec cf <command>` (for example `vp exec cf dev`, `vp exec cf build`, `vp exec cf deploy`, `vp exec cf d1 ...`). Do not invoke `cf`, `npx cf`, or `wrangler` directly.
