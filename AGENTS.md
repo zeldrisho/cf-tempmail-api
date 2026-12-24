@@ -1,39 +1,38 @@
-<!--VITE PLUS START-->
+# Repository Guidelines
 
-# Using Vite+, the Unified Toolchain for the Web
+## Project Structure & Module Organization
 
-This project is using Vite+, a unified toolchain built on top of Vite, Rolldown, Vitest, tsdown, Oxlint, Oxfmt, and Vite Task. Vite+ wraps runtime management, package management, and frontend tooling in a single global CLI called `vp`. Vite+ is distinct from Vite, and it invokes Vite through `vp dev` and `vp build`. Run `vp help` to print a list of commands and `vp <command> --help` for information about a specific command.
+`cf-tempmail-api` is a single Cloudflare Worker (Hono, D1, Email Routing) with no frontend.
 
-Docs are local at `node_modules/vite-plus/docs` or online at https://viteplus.dev/guide/.
+- `src/` — Worker handlers, HTTP routes, D1 helpers, and OTP extraction
+- `test/` — Vitest-style API and unit tests plus an in-memory D1 double
+- `migrations/` — canonical D1 schema files
+- `cloudflare.config.ts` — Worker, bindings, secrets, and cron trigger
+- `docs/` — architecture, development, and API references
 
-## Built-in Commands vs Scripts
+## Build, Test, and Development Commands
 
-`vp <name>` runs a built-in command. `vp run <name>` runs a `package.json` script or a `vite.config.ts` task. Scripts cannot overwrite built-ins, so `vp dev` and `vp run dev` may do different things. Check `package.json` and `vite.config.ts` first, and run `vp run <name>` when the project defines a script or task with that name.
+- `vp install` — install dependencies (pnpm is the package manager)
+- `vp exec cf dev` — run the Worker with local D1 emulation
+- `vp check` — format, lint, and type check
+- `vp test` — run tests
+- `vp exec cf build` — build the Worker bundle
+- `vp exec cf deploy` — build, provision bindings, and deploy
 
-## Imports
+Always invoke `cf` via `vp exec cf`; never call `cf`, `npx cf`, or `wrangler` directly. When changing the schema, update both `migrations/` and the lazy bootstrap in `src/db.ts`.
 
-Import `defineConfig` from `vite-plus` in `vite.config.ts`. Import test APIs from `vite-plus/test`, for example `import { describe, expect, it } from 'vite-plus/test'`, not from `vitest`. A single `vite-plus` install provides them.
+## Coding Style & Naming Conventions
 
-## Running Scripts
+TypeScript strict mode; use 2-space indentation, double quotes, and semicolons. Imports use explicit `.ts` extensions and `import type` for types. Name files in lowercase, functions in camelCase, and constants/types in PascalCase or UPPER_SNAKE_CASE. Formatting and linting use Vite+ (`vp fmt`, `vp lint`, `vp check`).
 
-Run TypeScript and JavaScript files with `vpx <file>`, for example `vpx ./scripts/seed.ts --dry-run`. It handles enums, decorators, JSX, and tsconfig `paths`, so do not add `tsx` or `ts-node` to run scripts. `vpx --watch <file>` reruns the file when a file it uses changes, in place of `tsx watch`. `vp node <file>` runs plain Node.js.
+## Testing Guidelines
 
-## Tool Versions
+Tests use `vite-plus/test` and live in `test/` as `*.test.ts`. API tests run handlers against the in-memory D1 double, so no real database is needed. Add cases for new routes, auth behavior, and OTP edge cases. Run `vp test`; CI also runs `vp check` and `vp exec cf build`.
 
-Run `vp toolchain` to show versions and relationships in the active Vite+
-release. Add a tool name to select part of the graph. For example, run
-`vp toolchain vite`. Use `--global` to ignore the local `vite-plus` package. Use
-`vp why <package>` to show the package-manager dependency graph.
+## Commit & Pull Request Guidelines
 
-## Review Checklist
+Follow Conventional Commits for commits and PR titles, using a lowercase imperative subject without a trailing period. Open draft PRs that concisely describe the behavior change, motivation, and any migration or breaking impact. See `CONTRIBUTING.md` for the full conventions.
 
-- [ ] Run `vp install` after pulling remote changes and before getting started.
-- [ ] Run `vp check` and `vp test` to format, lint, type check and test changes.
-- [ ] Check if there are `vite.config.ts` tasks or `package.json` scripts necessary for validation, run via `vp run <script>`.
-- [ ] If setup, runtime, or package-manager behavior looks wrong, run `vp env doctor` and include its output when asking for help.
+## Security & Configuration Tips
 
-<!--VITE PLUS END-->
-
-## Cloudflare CLI (`cf`)
-
-Use the project-local Cloudflare CLI through Vite+: run `vp exec cf <command>` (for example `vp exec cf dev`, `vp exec cf build`, `vp exec cf deploy`, `vp exec cf d1 ...`). Do not invoke `cf`, `npx cf`, or `wrangler` directly.
+Copy `.dev.vars.example` to `.dev.vars` for local secrets (`API_KEY`, `DEFAULT_DOMAIN`, `RETENTION_HOURS`). Never commit real secrets or account-specific D1 IDs; configuration intentionally omits the database ID for zero-config deploys.
