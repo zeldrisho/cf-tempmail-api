@@ -17,8 +17,28 @@ vp exec cf dev
 
 Deployed builds fail closed by default. Choose either access option:
 
-- **Authenticated access**: set `API_KEY` as a Worker secret (see the `cf workers secrets update` command in the README) and send `Authorization: Bearer <API_KEY>` on `/api/*` requests. Public access does not need to be enabled for this.
+- **Authenticated access**: set `API_KEY` as a Worker secret (see [Deploying from the CLI](#deploying-from-the-cli)) and send `Authorization: Bearer <API_KEY>` on `/api/*` requests. Public access does not need to be enabled for this.
 - **Public access**: set `ALLOW_PUBLIC_API` to `"true"` in `cloudflare.config.ts` to leave `/api/*` open without an `API_KEY`, then redeploy with `vp exec cf deploy` so the deployed Worker picks up the new binding value.
+
+## Deploying from the CLI
+
+With an authenticated `cf` CLI, deploy from the repository root:
+
+```sh
+vp exec cf deploy
+```
+
+This builds the Worker, provisions the D1 binding if needed, and preserves existing secrets. After the first deploy, add `API_KEY` without putting it in shell history:
+
+```sh
+printf "API key: "
+read -rs API_KEY
+echo
+printf '%s' "$API_KEY" | env -u API_KEY vp exec cf workers secrets update API_KEY --worker cf-tempmail-api --type secret_text
+unset API_KEY
+```
+
+`API_KEY` is intentionally not declared as a required binding so the first deploy succeeds without secrets. Settings in `cloudflare.config.ts` (for example `DEFAULT_DOMAIN` or `ALLOW_PUBLIC_API`) take effect after `vp exec cf deploy`; the dashboard setup flow is documented in the [README](../README.md).
 
 ## Commands
 

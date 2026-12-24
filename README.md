@@ -4,47 +4,60 @@ A minimal, headless disposable email API on Cloudflare Workers, D1, and Email Ro
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/zeldrisho/cf-tempmail-api)
 
-## Deploy
+## Setup in the Cloudflare dashboard
 
-Click the button above. Cloudflare provisions the D1 database automatically, and the Worker creates its schema on first use. After deploying:
+Everything below is done from the Cloudflare dashboard; no local tooling required.
 
-1. **Protect `/api/*`** by setting `API_KEY` (required unless you opt into open mode by setting `ALLOW_PUBLIC_API` to `"true"` in `cloudflare.config.ts`):
+### 1. Deploy the Worker
 
-   ```sh
-   printf "API key: "
-   read -rs API_KEY
-   echo
-   printf '%s' "$API_KEY" | env -u API_KEY vp exec cf workers secrets update API_KEY --worker cf-tempmail-api --type secret_text
-   unset API_KEY
-   ```
+Click the **Deploy to Cloudflare** button above and follow the prompts. Cloudflare provisions the D1 database (`cf-tempmail-api-db`) automatically, and the Worker creates its schema on first use.
 
-   This avoids passing the key as a command-line argument or embedding it in shell history. `API_KEY` is intentionally not declared as a required binding, so the first deploy succeeds without secrets. Secrets added after deploy are preserved by `cf deploy`.
+### 2. Protect the API with a key
 
-2. **Optional — set a default address domain** by updating `DEFAULT_DOMAIN` in `cloudflare.config.ts` (otherwise pass `?domain=` to `/api/generate`). After changing configuration, redeploy with `vp exec cf deploy`.
+Until a key is configured, every `/api/*` request fails closed with `503`.
 
-3. **Enable Catch-all Email Routing**:
-   - Add your domain to Cloudflare and enable Email Routing.
-   - Go to **Compute → Email Service → Email Routing → Routing Rules**.
-   - Open **Catch-all address** → **Edit** → **Send to a Worker** → **cf-tempmail-api** → save and enable.
-   - Existing named routing rules take precedence over the catch-all.
+1. Open **Workers & Pages → cf-tempmail-api → Settings → Variables and Secrets**.
+2. Select **Add**, choose type **Secret**, set the name to `API_KEY`, and paste a random value of at least 32 characters (use your password manager's generator).
+3. Save and deploy. Requests must then send `Authorization: Bearer <API_KEY>`.
 
-## Configuration
+The secret is preserved across future deploys. If the key is ever exposed, edit the `API_KEY` secret to a new value.
 
-| Name               | Kind              | Default                | Purpose                                                                       |
-| ------------------ | ----------------- | ---------------------- | ----------------------------------------------------------------------------- |
-| `DB`               | D1 binding        | auto-provisioned       | Message storage (`cf-tempmail-api-db`)                                        |
-| `API_KEY`          | Secret (optional) | unset                  | Requires `Authorization: Bearer <API_KEY>` on `/api/*`                        |
-| `ALLOW_PUBLIC_API` | Text              | `""` (`"true"` in dev) | Set to `"true"` in `cloudflare.config.ts` to allow `/api/*` without `API_KEY` |
-| `DEFAULT_DOMAIN`   | Text              | `""`                   | Fallback domain for `/api/generate`                                           |
-| `RETENTION_HOURS`  | Text              | `"24"`                 | Hourly cron deletes messages older than this many hours                       |
+Prefer a public, unauthenticated API? Set the `ALLOW_PUBLIC_API` variable to `"true"` instead (see [Optional settings](#optional-settings)).
+
+### 3. Receive email with Email Routing
+
+The Worker only receives mail for domains whose catch-all rule points at it.
+
+1. Add your domain to Cloudflare and enable **Email Routing**.
+2. Go to **Compute → Email Service → Email Routing → Routing Rules**.
+3. Open **Catch-all address → Edit**, choose **Send to a Worker**, select **cf-tempmail-api**, then save and enable.
+
+Notes:
+
+- Catch-all rules only apply to the apex domain; subdomains such as `mail.example.com` require individual routing rules. A dedicated domain keeps your main inbox and mail reputation isolated.
+- Existing named routing rules take precedence over the catch-all.
+- To hand out addresses without passing `?domain=` each time, set `DEFAULT_DOMAIN` to the domain that routes to the Worker.
+
+### 4. Optional settings
+
+| Name               | Where to set it                                             | Default          | Purpose                                                 |
+| ------------------ | ----------------------------------------------------------- | ---------------- | ------------------------------------------------------- |
+| `DB`               | Automatic                                                   | auto-provisioned | Message storage (`cf-tempmail-api-db`)                  |
+| `API_KEY`          | Dashboard: **Variables and Secrets** → Secret               | unset            | Requires `Authorization: Bearer <API_KEY>` on `/api/*`  |
+| `DEFAULT_DOMAIN`   | `cloudflare.config.ts` (or dashboard Variables and Secrets) | `""`             | Fallback domain for `/api/generate`                     |
+| `ALLOW_PUBLIC_API` | `cloudflare.config.ts` (or dashboard Variables and Secrets) | `""`             | Set to `"true"` to allow `/api/*` without `API_KEY`     |
+| `RETENTION_HOURS`  | `cloudflare.config.ts` (or dashboard Variables and Secrets) | `"24"`           | Hourly cron deletes messages older than this many hours |
+
+`API_KEY` is a secret and persists across deploys. The text settings above are declared in `cloudflare.config.ts`, so a later deploy from the repository overwrites matching dashboard values — change them there and redeploy if you deploy from source.
 
 ## API
 
-Base URL: `https://<your-worker>.workers.dev`. Responses are JSON. `GET /health` and `GET /openapi.json` are public. When `API_KEY` is set, `/api/*` requires `Authorization: Bearer <API_KEY>`; when it is unset, `/api/*` fails closed with 503 unless `ALLOW_PUBLIC_API` is true (local dev defaults it to `"true"`; deployed builds fail closed unless changed in `cloudflare.config.ts`).
+Base URL: `https://<your-worker>.workers.dev`. Responses are JSON. `GET /health` and `GET /openapi.json` are public. `/api/*` requires `Authorization: Bearer <API_KEY>` when `API_KEY` is set; otherwise it returns `503` unless `ALLOW_PUBLIC_API` is `"true"`.
 
 | Method   | Route                                      | Description                                         |
 | -------- | ------------------------------------------ | --------------------------------------------------- |
 | `GET`    | `/health`                                  | Public health check                                 |
+| `GET`    | `/openapi.json`                            | OpenAPI 3.1 document                                |
 | `GET`    | `/api/generate?domain=example.com`         | Generate a random disposable address                |
 | `GET`    | `/api/messages/:address?limit=20`          | List recent messages (limit 1–100; larger rejected) |
 | `GET`    | `/api/messages/:address/latest`            | Newest message                                      |
@@ -52,28 +65,20 @@ Base URL: `https://<your-worker>.workers.dev`. Responses are JSON. `GET /health`
 | `GET`    | `/api/messages/:address/latest?since=<ms>` | Only return messages newer than this timestamp      |
 | `DELETE` | `/api/messages/:id`                        | Delete one message                                  |
 | `DELETE` | `/api/messages?address=<email>`            | Clear an inbox                                      |
-| `GET`    | `/openapi.json`                            | OpenAPI 3.1 document                                |
 
-Re-enter the API key in your shell for the examples below (input is hidden):
-
-```sh
-printf "API key: "
-read -rs API_KEY
-echo
-```
+Example request:
 
 ```sh
-curl -H "Authorization: Bearer $API_KEY" \
-  "https://<worker>/api/generate?domain=mail.example.com"
-curl -H "Authorization: Bearer $API_KEY" \
-  "https://<worker>/api/messages/test%40mail.example.com/latest?wait=25"
+curl -H "Authorization: Bearer <API_KEY>" \
+  "https://<your-worker>.workers.dev/api/generate?domain=example.com"
 ```
 
-More examples and response shapes: [docs/api.md](docs/api.md).
+## Development
 
-## Contributing & development
-
-See [CONTRIBUTING.md](CONTRIBUTING.md), [docs/development.md](docs/development.md), and [docs/architecture.md](docs/architecture.md).
+- [docs/api.md](docs/api.md) — API reference, request/response shapes, and examples
+- [docs/development.md](docs/development.md) — CLI deployment, local development, and migrations
+- [docs/architecture.md](docs/architecture.md) — architecture, runtime flows, and data model
+- [CONTRIBUTING.md](CONTRIBUTING.md) — contribution guidelines
 
 ## License
 
