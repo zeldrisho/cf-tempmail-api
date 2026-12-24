@@ -282,8 +282,9 @@ describe("cf-tempmail-api", () => {
     expect(tooLarge.body.code).toBe("invalid_limit");
   });
 
-  it("bounds message lists by response bytes", async () => {
-    const body = "a".repeat(512 * 1024);
+  it("bounds message lists by serialized response bytes", async () => {
+    // Quotes double in JSON, so a body-only budget would let the reply overflow.
+    const body = '"'.repeat(512 * 1024);
     const total = 30;
     for (let index = 0; index < total; index += 1) {
       db.insert({
@@ -297,23 +298,43 @@ describe("cf-tempmail-api", () => {
       });
     }
 
-    const { status, body: listed } = await request<ListBody>(
+    const response = await worker.fetch(
+      new Request(`${baseUrl}/api/messages/big%40mail.example.com?limit=100`),
       env,
-      "/api/messages/big%40mail.example.com?limit=100",
+      context,
+    );
+    expect(response.status).toBe(200);
+    const raw = await response.text();
+    expect(new TextEncoder().encode(raw).length).toBeLessThanOrEqual(MAX_LIST_BYTES);
+    const listed = JSON.parse(raw) as ListBody;
+    expect(listed.count).toBe(4);
+    expect(listed.messages[0]?.subject).toBe(`Message ${total - 1}`);
+  });
+
+  it("lists messages across multiple keyset pages", async () => {
+    const total = 25;
+    for (let index = 0; index < total; index += 1) {
+      db.insert({
+        id: `page-${index}`,
+        recipient: "page@mail.example.com",
+        sender: "noreply@service.test",
+        subject: `Page ${index}`,
+        text_body: "hello",
+        html_body: null,
+        // Pairs share a timestamp to exercise the rowid tie-breaker.
+        created_at: 100 + Math.floor(index / 2),
+      });
+    }
+
+    const { status, body } = await request<ListBody>(
+      env,
+      "/api/messages/page%40mail.example.com?limit=25",
     );
     expect(status).toBe(200);
-    expect(listed.count).toBeGreaterThan(0);
-    expect(listed.count).toBeLessThan(total);
-    expect(listed.messages[0]?.subject).toBe(`Message ${total - 1}`);
-    const encoder = new TextEncoder();
-    const bodyBytes = listed.messages.reduce(
-      (sum, message) =>
-        sum +
-        encoder.encode(message.text_body ?? "").length +
-        encoder.encode(message.html_body ?? "").length,
-      0,
+    expect(body.count).toBe(total);
+    expect(body.messages.map((message) => message.subject)).toEqual(
+      Array.from({ length: total }, (_, index) => `Page ${total - 1 - index}`),
     );
-    expect(bodyBytes).toBeLessThanOrEqual(MAX_LIST_BYTES);
   });
 
   it("returns the latest message", async () => {
