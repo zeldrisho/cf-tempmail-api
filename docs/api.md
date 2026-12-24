@@ -6,7 +6,7 @@ Base URL: `https://<your-worker>.workers.dev`. All responses are JSON. If `API_K
 | -------- | ------------------------------------------ | -------------------------------------------------------------------------------- |
 | `GET`    | `/health`                                  | Public health check                                                              |
 | `GET`    | `/api/generate?domain=example.com`         | Generate a random disposable address (falls back to `DEFAULT_DOMAIN`)            |
-| `GET`    | `/api/messages/:address?limit=20`          | List recent messages for an inbox (limit 1–100; values above 100 rejected)       |
+| `GET`    | `/api/messages/:address?limit=20`          | List recent messages for an inbox (limit 1–100; results also capped at 10 MiB)   |
 | `GET`    | `/api/messages/:address/latest`            | Return the newest message                                                        |
 | `GET`    | `/api/messages/:address/latest?wait=25`    | Long-poll up to 25 seconds for a message (clamped to 25)                         |
 | `GET`    | `/api/messages/:address/latest?since=<ms>` | Only consider messages created after this timestamp; with `wait`, poll for newer |

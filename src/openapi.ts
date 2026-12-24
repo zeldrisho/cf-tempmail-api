@@ -157,7 +157,8 @@ export const openApiSpec = {
             in: "query",
             required: false,
             schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
-            description: "Maximum number of messages to return; values above 100 are rejected.",
+            description:
+              "Maximum number of messages to return; values above 100 are rejected. Results are also capped by a 10 MiB response-size budget so the newest messages are returned first.",
           },
         ],
         responses: {

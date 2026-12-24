@@ -109,24 +109,67 @@ export async function insertMessage(db: D1Database, input: NewMessage): Promise<
   return message;
 }
 
+// D1 caps query results at 50 MB, while a single stored message can carry
+// ~1 MiB of bodies (two 512 KiB fields). Page through rows and stop once the
+// response reaches this byte budget so `limit=100` can never request an
+// oversized result set.
+export const MAX_LIST_BYTES = 10 * 1024 * 1024;
+const LIST_PAGE_SIZE = 10;
+
+function messageByteSize(message: Message, encoder: TextEncoder): number {
+  return (
+    encoder.encode(message.id).length +
+    encoder.encode(message.recipient).length +
+    encoder.encode(message.sender).length +
+    encoder.encode(message.subject).length +
+    encoder.encode(message.text_body ?? "").length +
+    encoder.encode(message.html_body ?? "").length
+  );
+}
+
 export async function listMessages(
   db: D1Database,
   recipient: string,
   limit = 20,
 ): Promise<Message[]> {
   await ensureSchema(db);
-  const { results } = await db
-    .prepare(
-      `SELECT id, recipient, sender, subject, text_body, html_body, created_at
-       FROM messages
-       WHERE recipient = ?
-       ORDER BY created_at DESC, rowid DESC
-       LIMIT ?`,
-    )
-    .bind(normalizeAddress(recipient), limit)
-    .all<Message>();
+  const address = normalizeAddress(recipient);
+  const encoder = new TextEncoder();
+  const messages: Message[] = [];
+  let totalBytes = 0;
 
-  return (results ?? []).map(toMessage);
+  while (messages.length < limit) {
+    const pageSize = Math.min(LIST_PAGE_SIZE, limit - messages.length);
+    const { results } = await db
+      .prepare(
+        `SELECT id, recipient, sender, subject, text_body, html_body, created_at
+         FROM messages
+         WHERE recipient = ?
+         ORDER BY created_at DESC, rowid DESC
+         LIMIT ? OFFSET ?`,
+      )
+      .bind(address, pageSize, messages.length)
+      .all<Message>();
+
+    const page = (results ?? []).map(toMessage);
+    if (page.length === 0) break;
+
+    let truncated = false;
+    for (const message of page) {
+      const bytes = messageByteSize(message, encoder);
+      // Always return the newest message, even if it alone exceeds the budget.
+      if (messages.length > 0 && totalBytes + bytes > MAX_LIST_BYTES) {
+        truncated = true;
+        break;
+      }
+      messages.push(message);
+      totalBytes += bytes;
+    }
+
+    if (truncated || page.length < pageSize) break;
+  }
+
+  return messages;
 }
 
 export async function getLatestMessage(

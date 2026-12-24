@@ -148,10 +148,11 @@ class FakeStatement {
 
     const recipient = String(this.values[0]);
     const limit = Number(this.values[1]);
+    const offset = Number(this.values[2] ?? 0);
     const results = this.db.rows
       .filter((row) => row.recipient === recipient)
       .toSorted((a, b) => b.created_at - a.created_at || b.rowid - a.rowid)
-      .slice(0, limit)
+      .slice(offset, offset + limit)
       .map(publicRow) as unknown as T[];
 
     return { results, success: true, meta: { changes: 0 } };

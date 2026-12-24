@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { MAX_LIST_BYTES } from "../src/db.ts";
 import worker, { getRetentionHours, handleIncomingEmail, handleScheduled } from "../src/index.ts";
 import type { Env, Message } from "../src/types.ts";
 import { FakeD1 } from "./fake-d1.ts";
@@ -279,6 +280,40 @@ describe("cf-tempmail-api", () => {
     );
     expect(tooLarge.status).toBe(400);
     expect(tooLarge.body.code).toBe("invalid_limit");
+  });
+
+  it("bounds message lists by response bytes", async () => {
+    const body = "a".repeat(512 * 1024);
+    const total = 30;
+    for (let index = 0; index < total; index += 1) {
+      db.insert({
+        id: `msg-${index}`,
+        recipient: "big@mail.example.com",
+        sender: "noreply@service.test",
+        subject: `Message ${index}`,
+        text_body: body,
+        html_body: body,
+        created_at: index + 1,
+      });
+    }
+
+    const { status, body: listed } = await request<ListBody>(
+      env,
+      "/api/messages/big%40mail.example.com?limit=100",
+    );
+    expect(status).toBe(200);
+    expect(listed.count).toBeGreaterThan(0);
+    expect(listed.count).toBeLessThan(total);
+    expect(listed.messages[0]?.subject).toBe(`Message ${total - 1}`);
+    const encoder = new TextEncoder();
+    const bodyBytes = listed.messages.reduce(
+      (sum, message) =>
+        sum +
+        encoder.encode(message.text_body ?? "").length +
+        encoder.encode(message.html_body ?? "").length,
+      0,
+    );
+    expect(bodyBytes).toBeLessThanOrEqual(MAX_LIST_BYTES);
   });
 
   it("returns the latest message", async () => {
