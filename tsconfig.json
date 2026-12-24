@@ -2,8 +2,8 @@
   "compilerOptions": {
     "target": "es2023",
     "module": "esnext",
-    "lib": ["ES2023", "DOM"],
-    "types": ["vite/client"],
+    "lib": ["ES2023"],
+    "types": ["@cloudflare/workers-types"],
     "allowArbitraryExtensions": true,
     "skipLibCheck": true,
 
@@ -15,9 +15,11 @@
     "noEmit": true,
 
     /* Linting */
+    "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
-  }
+  },
+  "include": ["src", "tests", "cloudflare.config.ts", "vite.config.ts"]
 }

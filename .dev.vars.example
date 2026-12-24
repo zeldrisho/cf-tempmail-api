@@ -1,0 +1,4 @@
+# Optional file for local secrets supplied to `bindings.secret()` entries with `vp exec cf dev`.
+# This Worker intentionally declares no secret bindings, so local text values
+# (DEFAULT_DOMAIN, RETENTION_HOURS, ALLOW_PUBLIC_API) are configured in cloudflare.config.ts.
+# Local development defaults ALLOW_PUBLIC_API to "true"; deployed builds fail closed.
