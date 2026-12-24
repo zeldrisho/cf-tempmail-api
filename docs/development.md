@@ -13,7 +13,12 @@ vp install
 vp exec cf dev
 ```
 
-`vp exec cf dev` starts the Worker locally with the D1 binding; local state lives under `.cloudflare/state`. Local text values such as `DEFAULT_DOMAIN` and `RETENTION_HOURS` come from `cloudflare.config.ts`. In development mode `ALLOW_PUBLIC_API` defaults to `"true"`, and no `API_KEY` binding is configured locally, so `/api/*` starts open. Deployed builds fail closed unless you change `ALLOW_PUBLIC_API` to `"true"` in `cloudflare.config.ts`. `.dev.vars` only supplies local values for bindings declared with `bindings.secret()`, which this project intentionally avoids, so it cannot override text bindings.
+`vp exec cf dev` starts the Worker locally with the D1 binding; local state lives under `.cloudflare/state`. Local text values such as `DEFAULT_DOMAIN` and `RETENTION_HOURS` come from `cloudflare.config.ts`. In development mode `ALLOW_PUBLIC_API` defaults to `"true"`, and no `API_KEY` binding is configured locally, so `/api/*` starts open. `.dev.vars` only supplies local values for bindings declared with `bindings.secret()`, which this project intentionally avoids, so it cannot override text bindings.
+
+Deployed builds fail closed by default. Choose either access option:
+
+- **Authenticated access**: set `API_KEY` as a Worker secret (see the `cf workers secrets update` command in the README) and send `Authorization: Bearer <API_KEY>` on `/api/*` requests. Public access does not need to be enabled for this.
+- **Public access**: set `ALLOW_PUBLIC_API` to `"true"` in `cloudflare.config.ts` to leave `/api/*` open without an `API_KEY`.
 
 ## Commands
 
