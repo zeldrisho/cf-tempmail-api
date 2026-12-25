@@ -34,9 +34,9 @@ The Worker receives mail only when an Email Routing rule—named or catch-all—
 
 Notes:
 
-- Catch-all rules only apply to the apex domain. To use a subdomain such as `mail.example.com`, first add it under Email Routing's **Settings → Subdomains** and wait for its DNS records to propagate, then create literal routing rules. A dedicated domain keeps your main inbox and mail reputation isolated.
+- Catch-all rules only apply to the apex domain, so use an apex domain for `DEFAULT_DOMAIN`. To use a subdomain such as `mail.example.com`, first add it under Email Routing's **Settings → Subdomains** and wait for its DNS records to propagate, then create a literal routing rule for every address; random addresses from `/api/generate` will not arrive otherwise. A dedicated domain keeps your main inbox and mail reputation isolated.
 - Existing named routing rules take precedence over the catch-all.
-- To hand out addresses without passing `?domain=` each time, set `DEFAULT_DOMAIN` to the domain that routes to the Worker in `cloudflare.config.ts` in your repository and let Workers Builds redeploy.
+- To hand out addresses without passing `?domain=` each time, set `DEFAULT_DOMAIN` to the apex domain that routes to the Worker in `cloudflare.config.ts` in your repository and let Workers Builds redeploy.
 
 ### 4. Optional settings
 
@@ -71,8 +71,10 @@ Example request (Bash):
 ```bash
 read -rsp "API key: " API_KEY
 echo
-curl -H "Authorization: Bearer $API_KEY" \
-  "https://<your-worker>.workers.dev/api/generate?domain=example.com"
+printf 'Authorization: Bearer %s\n' "$API_KEY" |
+  curl -H @- \
+    "https://<your-worker>.workers.dev/api/generate?domain=example.com"
+unset API_KEY
 ```
 
 ## Development
