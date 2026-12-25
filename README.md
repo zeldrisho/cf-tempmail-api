@@ -6,11 +6,11 @@ A minimal, headless disposable email API on Cloudflare Workers, D1, and Email Ro
 
 ## Setup in the Cloudflare dashboard
 
-Everything below is done from the Cloudflare dashboard; no local tooling required.
+Everything below uses the Cloudflare dashboard and your repository on GitHub; no local tooling required.
 
 ### 1. Deploy the Worker
 
-Click the **Deploy to Cloudflare** button above and follow the prompts. Cloudflare provisions the D1 database (`cf-tempmail-api-db`) automatically, and the Worker creates its schema on first use.
+Click the **Deploy to Cloudflare** button above and follow the prompts. Cloudflare provisions the D1 database (`cf-tempmail-api-db`) automatically and connects your repository to Workers Builds; the Worker creates its schema on first use.
 
 ### 2. Protect the API with a key
 
@@ -22,11 +22,11 @@ Until a key is configured, every `/api/*` request fails closed with `503`.
 
 The secret is preserved across future deploys. If the key is ever exposed, edit the `API_KEY` secret to a new value.
 
-Prefer a public, unauthenticated API? Set the `ALLOW_PUBLIC_API` variable to `"true"` instead (see [Optional settings](#optional-settings)).
+Prefer a public, unauthenticated API? Leave `API_KEY` unset (remove it if already configured), then set `ALLOW_PUBLIC_API` to `"true"` in `cloudflare.config.ts` in your repository and let Workers Builds redeploy (see [Optional settings](#4-optional-settings)).
 
 ### 3. Receive email with Email Routing
 
-The Worker only receives mail for domains whose catch-all rule points at it.
+The Worker receives mail only when an Email Routing rule—named or catch-all—points at it.
 
 1. Add your domain to Cloudflare and enable **Email Routing**.
 2. Go to **Compute → Email Service → Email Routing → Routing Rules**.
@@ -34,21 +34,21 @@ The Worker only receives mail for domains whose catch-all rule points at it.
 
 Notes:
 
-- Catch-all rules only apply to the apex domain; subdomains such as `mail.example.com` require individual routing rules. A dedicated domain keeps your main inbox and mail reputation isolated.
+- Catch-all rules only apply to the apex domain. To use a subdomain such as `mail.example.com`, first add it under Email Routing's **Settings → Subdomains** and wait for its DNS records to propagate, then create literal routing rules. A dedicated domain keeps your main inbox and mail reputation isolated.
 - Existing named routing rules take precedence over the catch-all.
-- To hand out addresses without passing `?domain=` each time, set `DEFAULT_DOMAIN` to the domain that routes to the Worker.
+- To hand out addresses without passing `?domain=` each time, set `DEFAULT_DOMAIN` to the domain that routes to the Worker in `cloudflare.config.ts` in your repository and let Workers Builds redeploy.
 
 ### 4. Optional settings
 
-| Name               | Where to set it                                             | Default          | Purpose                                                 |
-| ------------------ | ----------------------------------------------------------- | ---------------- | ------------------------------------------------------- |
-| `DB`               | Automatic                                                   | auto-provisioned | Message storage (`cf-tempmail-api-db`)                  |
-| `API_KEY`          | Dashboard: **Variables and Secrets** → Secret               | unset            | Requires `Authorization: Bearer <API_KEY>` on `/api/*`  |
-| `DEFAULT_DOMAIN`   | `cloudflare.config.ts` (or dashboard Variables and Secrets) | `""`             | Fallback domain for `/api/generate`                     |
-| `ALLOW_PUBLIC_API` | `cloudflare.config.ts` (or dashboard Variables and Secrets) | `""`             | Set to `"true"` to allow `/api/*` without `API_KEY`     |
-| `RETENTION_HOURS`  | `cloudflare.config.ts` (or dashboard Variables and Secrets) | `"24"`           | Hourly cron deletes messages older than this many hours |
+| Name               | Where to set it                               | Default          | Purpose                                                                   |
+| ------------------ | --------------------------------------------- | ---------------- | ------------------------------------------------------------------------- |
+| `DB`               | Automatic                                     | auto-provisioned | Message storage (`cf-tempmail-api-db`)                                    |
+| `API_KEY`          | Dashboard: **Variables and Secrets** → Secret | unset            | Requires `Authorization: Bearer <API_KEY>` on `/api/*`                    |
+| `DEFAULT_DOMAIN`   | `cloudflare.config.ts` in your repository     | `""`             | Fallback domain for `/api/generate`                                       |
+| `ALLOW_PUBLIC_API` | `cloudflare.config.ts` in your repository     | `""`             | Set to `"true"` to allow `/api/*` without a key (`API_KEY` must be unset) |
+| `RETENTION_HOURS`  | `cloudflare.config.ts` in your repository     | `"24"`           | Hourly cron deletes messages older than this many hours                   |
 
-`API_KEY` is a secret and persists across deploys. The text settings above are declared in `cloudflare.config.ts`, so a later deploy from the repository overwrites matching dashboard values — change them there and redeploy if you deploy from source.
+`API_KEY` is a secret and persists across deploys. The text settings above are declared in `cloudflare.config.ts`, so dashboard overrides are overwritten by the next Workers Builds deploy. Edit them in `cloudflare.config.ts` in your repository (the GitHub web editor is enough) and let Workers Builds redeploy.
 
 ## API
 
@@ -66,10 +66,12 @@ Base URL: `https://<your-worker>.workers.dev`. Responses are JSON. `GET /health`
 | `DELETE` | `/api/messages/:id`                        | Delete one message                                  |
 | `DELETE` | `/api/messages?address=<email>`            | Clear an inbox                                      |
 
-Example request:
+Example request (Bash):
 
-```sh
-curl -H "Authorization: Bearer <API_KEY>" \
+```bash
+read -rsp "API key: " API_KEY
+echo
+curl -H "Authorization: Bearer $API_KEY" \
   "https://<your-worker>.workers.dev/api/generate?domain=example.com"
 ```
 

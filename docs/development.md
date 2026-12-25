@@ -18,7 +18,7 @@ vp exec cf dev
 Deployed builds fail closed by default. Choose either access option:
 
 - **Authenticated access**: set `API_KEY` as a Worker secret (see [Deploying from the CLI](#deploying-from-the-cli)) and send `Authorization: Bearer <API_KEY>` on `/api/*` requests. Public access does not need to be enabled for this.
-- **Public access**: set `ALLOW_PUBLIC_API` to `"true"` in `cloudflare.config.ts` to leave `/api/*` open without an `API_KEY`, then redeploy with `vp exec cf deploy` so the deployed Worker picks up the new binding value.
+- **Public access**: remove any `API_KEY` secret, set `ALLOW_PUBLIC_API` to `"true"` in `cloudflare.config.ts` to leave `/api/*` open without an `API_KEY`, then redeploy with `vp exec cf deploy` so the deployed Worker picks up the new binding value.
 
 ## Deploying from the CLI
 
@@ -28,9 +28,9 @@ With an authenticated `cf` CLI, deploy from the repository root:
 vp exec cf deploy
 ```
 
-This builds the Worker, provisions the D1 binding if needed, and preserves existing secrets. After the first deploy, add `API_KEY` without putting it in shell history:
+This builds the Worker, provisions the D1 binding if needed, and preserves existing secrets. After the first deploy, add `API_KEY` without putting it in shell history (Bash, since `read -s` is not POSIX):
 
-```sh
+```bash
 printf "API key: "
 read -rs API_KEY
 echo
