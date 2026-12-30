@@ -2,7 +2,6 @@
 
 ## Requirements
 
-- Node.js `^22.19.0 || ^24.11.0 || >=26.0.0`
 - Vite+ (`vp`) — see the [Vite+ docs](https://viteplus.dev/guide/)
 - The Cloudflare CLI (`cf`) is installed locally as a dev dependency and must be run through `vp exec cf`
 
@@ -82,7 +81,7 @@ Tests live in `tests/` and use Vite+'s built-in Vitest integration (`import { ..
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests. It installs Node.js LTS and Vite+ with `voidzero-dev/setup-vp` (actions are pinned to commit SHAs), caches dependencies, and runs:
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests. It uses `voidzero-dev/setup-vp` to install Vite+ and cache dependencies, then runs:
 
 ```sh
 vp check

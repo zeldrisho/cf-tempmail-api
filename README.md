@@ -86,4 +86,4 @@ unset API_KEY
 
 ## License
 
-[LICENSE](LICENSE)
+[MIT](LICENSE)
