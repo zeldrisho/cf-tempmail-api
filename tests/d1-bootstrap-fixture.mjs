@@ -39,9 +39,7 @@ function splitStatements(sql) {
 }
 
 async function applyMigrations(db) {
-  for (const statement of splitStatements(migration)) {
-    await db.prepare(statement).run();
-  }
+  await db.batch(splitStatements(migration).map((statement) => db.prepare(statement)));
 }
 
 const mf = new Miniflare(

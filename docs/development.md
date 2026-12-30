@@ -84,7 +84,9 @@ Tests live in `tests/` and use Vite+'s built-in Vitest integration (`import { ..
 `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests. It uses `voidzero-dev/setup-vp` to install Vite+ and cache dependencies, then runs:
 
 ```sh
-vp check
+vp check --continue-on-error
 vp test
 vp exec cf build
 ```
+
+CI runs the full suite. For local iteration, `vp test run --changed` selects tests for working-tree edits. The D1 fixture runs in a subprocess, so changes to its SQL migrations, fixture script, or database module trigger the full suite. If adding more subprocess inputs, add them to `test.forceRerunTriggers` in `vite.config.ts`.

@@ -27,7 +27,13 @@ TypeScript strict mode; use 2-space indentation, double quotes, and semicolons. 
 
 ## Testing Guidelines
 
-Tests use `vite-plus/test` and live in `tests/` as `*.test.ts`. API tests run handlers against the in-memory D1 double, so no real database is needed. Add cases for new routes, auth behavior, and OTP edge cases. Run `vp test`; CI also runs `vp check` and `vp exec cf build`.
+Tests use `vite-plus/test` and live in `tests/` as `*.test.ts`. API tests run handlers against the in-memory D1 double, so no real database is needed. Add cases for new routes, auth behavior, and OTP edge cases.
+
+## Fast Feedback
+
+- Install with `vp install`. Use `vp check --fix` for safe fixes and `vpr <script>` when you need a `package.json` script rather than a built-in command.
+- For a quick check of working-tree edits, use `vp test run --changed`. Use the full suite if selection is uncertain or empty. Do not use `--since-last-run` here: it can miss the SQL files read by the D1 subprocess. Use `--last-failed` only to retry known failures.
+- Before finishing, run `vp check --continue-on-error`, `vp test run`, and `vp exec cf build`.
 
 ## Commit & Pull Request Guidelines
 

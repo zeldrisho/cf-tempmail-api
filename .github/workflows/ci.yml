@@ -28,7 +28,7 @@ jobs:
           cache: true
 
       - name: Check
-        run: vp check
+        run: vp check --continue-on-error
 
       - name: Test
         run: vp test
