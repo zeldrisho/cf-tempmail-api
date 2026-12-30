@@ -8,7 +8,7 @@
 - `tests/` — Vitest-style API and unit tests plus an in-memory D1 double
 - `migrations/` — canonical D1 schema files
 - `cloudflare.config.ts` — Worker, D1/text bindings, and cron trigger
-- `docs/` — architecture, development, and API references
+- `docs/` — development guide (including runtime and storage design) and API usage guide
 
 ## Build, Test, and Development Commands
 
@@ -27,7 +27,13 @@ TypeScript strict mode; use 2-space indentation, double quotes, and semicolons. 
 
 ## Testing Guidelines
 
-Tests use `vite-plus/test` and live in `tests/` as `*.test.ts`. API tests run handlers against the in-memory D1 double, so no real database is needed. Add cases for new routes, auth behavior, and OTP edge cases. Run `vp test`; CI also runs `vp check` and `vp exec cf build`.
+Tests use `vite-plus/test` and live in `tests/` as `*.test.ts`. API tests use the in-memory D1 double; schema integration tests use local D1 via Miniflare. Add cases for new routes, auth, email ingestion, and cursor edge cases.
+
+## Fast Feedback
+
+- Install with `vp install`. Use `vp check --fix` for safe fixes and `vpr <script>` when you need a `package.json` script rather than a built-in command.
+- For a quick check of working-tree edits, use `vp test run --changed`. Use the full suite if selection is uncertain or empty. Do not use `--since-last-run` here: it can miss the SQL files read by the D1 subprocess. Use `--last-failed` only to retry known failures.
+- Before finishing, run `vp check --continue-on-error`, `vp test run`, and `vp exec cf build`.
 
 ## Commit & Pull Request Guidelines
 
@@ -35,4 +41,4 @@ Follow Conventional Commits for commits and PR titles, using a lowercase imperat
 
 ## Security & Configuration Tips
 
-Local settings (`ALLOW_PUBLIC_API`, `DEFAULT_DOMAIN`, `RETENTION_HOURS`) are text bindings configured in `cloudflare.config.ts`; `.dev.vars` cannot override them because this project declares no `bindings.secret()` entries. See `docs/development.md` for local setup. Never commit real secrets or account-specific D1 IDs: `API_KEY` is set with `vp exec cf workers secrets update`, and configuration intentionally omits the database ID for zero-config deploys.
+See `docs/development.md` for local settings and secret setup. Never commit real secrets or account-specific D1 IDs.

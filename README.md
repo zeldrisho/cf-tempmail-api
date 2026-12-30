@@ -1,12 +1,12 @@
 # cf-tempmail-api
 
-A minimal, headless disposable email API on Cloudflare Workers, D1, and Email Routing. Zero-config deploy, no webmail UI.
+A minimal disposable email API on Cloudflare Workers, D1, and Email Routing. No webmail UI.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/zeldrisho/cf-tempmail-api)
 
 ## Setup in the Cloudflare dashboard
 
-Everything below uses the Cloudflare dashboard and your repository on GitHub; no local tooling required.
+After connecting your GitHub repository, finish setup in the Cloudflare dashboard. No repository edits or local tooling are required.
 
 ### 1. Deploy the Worker
 
@@ -14,7 +14,7 @@ Click the **Deploy to Cloudflare** button above and follow the prompts. Cloudfla
 
 ### 2. Protect the API with a key
 
-Until a key is configured, every `/api/*` request fails closed with `503`.
+By default, every `/api/*` request returns `503` until a key is configured.
 
 1. Open **Workers & Pages → cf-tempmail-api → Settings → Variables and Secrets**.
 2. Select **Add**, choose type **Secret**, set the name to `API_KEY`, and paste a random value of at least 32 characters (use your password manager's generator).
@@ -22,7 +22,7 @@ Until a key is configured, every `/api/*` request fails closed with `503`.
 
 The secret is preserved across future deploys. If the key is ever exposed, edit the `API_KEY` secret to a new value.
 
-Prefer a public, unauthenticated API? Leave `API_KEY` unset (remove it if already configured), then set `ALLOW_PUBLIC_API` to `"true"` in `cloudflare.config.ts` in your repository and let Workers Builds redeploy (see [Optional settings](#4-optional-settings)).
+**Public mode:** To opt out of authentication, see [Optional settings](#4-optional-settings). Anyone who knows an inbox address can read or clear it in public mode.
 
 ### 3. Receive email with Email Routing
 
@@ -34,39 +34,24 @@ The Worker receives mail only when an Email Routing rule—named or catch-all—
 
 Notes:
 
-- Catch-all rules only apply to the apex domain, so use an apex domain for `DEFAULT_DOMAIN`. To use a subdomain such as `mail.example.com`, first add it under Email Routing's **Settings → Subdomains** and wait for its DNS records to propagate, then create a literal routing rule for every address; random addresses from `/api/generate` will not arrive otherwise. A dedicated domain keeps your main inbox and mail reputation isolated.
-- Existing named routing rules take precedence over the catch-all.
-- To hand out addresses without passing `?domain=` each time, set `DEFAULT_DOMAIN` to the apex domain that routes to the Worker in `cloudflare.config.ts` in your repository and let Workers Builds redeploy.
+- For randomly generated addresses, use the domain with the catch-all (for example, `example.com`). Cloudflare [requires an explicit rule for each subdomain address](https://developers.cloudflare.com/email-service/configuration/subdomains/#add-a-subdomain-to-email-routing).
+- Enabled named routing rules take precedence over the catch-all.
 
 ### 4. Optional settings
 
-| Name               | Where to set it                               | Default          | Purpose                                                                   |
-| ------------------ | --------------------------------------------- | ---------------- | ------------------------------------------------------------------------- |
-| `DB`               | Automatic                                     | auto-provisioned | Message storage (`cf-tempmail-api-db`)                                    |
-| `API_KEY`          | Dashboard: **Variables and Secrets** → Secret | unset            | Requires `Authorization: Bearer <API_KEY>` on `/api/*`                    |
-| `DEFAULT_DOMAIN`   | `cloudflare.config.ts` in your repository     | `""`             | Fallback domain for `/api/generate`                                       |
-| `ALLOW_PUBLIC_API` | `cloudflare.config.ts` in your repository     | `""`             | Set to `"true"` to allow `/api/*` without a key (`API_KEY` must be unset) |
-| `RETENTION_HOURS`  | `cloudflare.config.ts` in your repository     | `"24"`           | Hourly cron deletes messages older than this many hours                   |
+Open **Workers & Pages → cf-tempmail-api → Settings → Build → Build variables and secrets** and add any of these as text variables:
 
-`API_KEY` is a secret and persists across deploys. The text settings above are declared in `cloudflare.config.ts`, so dashboard overrides are overwritten by the next Workers Builds deploy. Edit them in `cloudflare.config.ts` in your repository (the GitHub web editor is enough) and let Workers Builds redeploy.
+| Name               | Default | Purpose                                                                      |
+| ------------------ | ------- | ---------------------------------------------------------------------------- |
+| `DEFAULT_DOMAIN`   | unset   | Fallback domain for `/api/generate` (for example, `example.com`).            |
+| `ALLOW_PUBLIC_API` | off     | Set to `true` to allow `/api/*` without a key. `API_KEY` must also be unset. |
+| `RETENTION_HOURS`  | `24`    | The hourly cron deletes messages older than this many hours.                 |
+
+To apply changes, open **Deployments → View Build History**, then select **Retry build** on the latest production build. Use **Build variables and secrets** for these settings, not the runtime **Variables and Secrets** section used for `API_KEY`.
 
 ## API
 
-Base URL: `https://<your-worker>.workers.dev`. Responses are JSON. `GET /health` and `GET /openapi.json` are public. `/api/*` requires `Authorization: Bearer <API_KEY>` when `API_KEY` is set; otherwise it returns `503` unless `ALLOW_PUBLIC_API` is `"true"`.
-
-| Method   | Route                                      | Description                                         |
-| -------- | ------------------------------------------ | --------------------------------------------------- |
-| `GET`    | `/health`                                  | Public health check                                 |
-| `GET`    | `/openapi.json`                            | OpenAPI 3.1 document                                |
-| `GET`    | `/api/generate?domain=example.com`         | Generate a random disposable address                |
-| `GET`    | `/api/messages/:address?limit=20`          | List recent messages (limit 1–100; larger rejected) |
-| `GET`    | `/api/messages/:address/latest`            | Newest message                                      |
-| `GET`    | `/api/messages/:address/latest?wait=25`    | Long-poll up to 25 seconds for a message            |
-| `GET`    | `/api/messages/:address/latest?since=<ms>` | Only return messages newer than this timestamp      |
-| `DELETE` | `/api/messages/:id`                        | Delete one message                                  |
-| `DELETE` | `/api/messages?address=<email>`            | Clear an inbox                                      |
-
-Example request (Bash):
+Generate an address with Bash. Replace `example.com` with the domain whose catch-all points to your Worker:
 
 ```bash
 read -rsp "API key: " API_KEY
@@ -77,13 +62,13 @@ printf 'Authorization: Bearer %s\n' "$API_KEY" |
 unset API_KEY
 ```
 
+See the [API usage guide](docs/api.md) for inbox examples and `/openapi.json` on your Worker for the full API reference. Both `/health` and `/openapi.json` are public.
+
 ## Development
 
-- [docs/api.md](docs/api.md) — API reference, request/response shapes, and examples
-- [docs/development.md](docs/development.md) — CLI deployment, local development, and migrations
-- [docs/architecture.md](docs/architecture.md) — architecture, runtime flows, and data model
+- [docs/development.md](docs/development.md) — CLI deployment, local development, migrations, and runtime design
 - [CONTRIBUTING.md](CONTRIBUTING.md) — contribution guidelines
 
 ## License
 
-[LICENSE](LICENSE)
+[MIT](LICENSE)
