@@ -1,3 +1,4 @@
+import process from "node:process";
 import { bindings, defineConfig, triggers } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
@@ -14,15 +15,13 @@ export default defineConfig(({ isPreview, mode }) => ({
       // secret() bindings as required and refuses to deploy a new Worker without
       // them. Set API_KEY with `cf workers secrets update` after deployment;
       // cf deploy keeps existing secrets (keepSecrets: true).
-      // Optional opt-out for local/public deployments: when "true", /api/*
-      // stays open even if API_KEY is unset. Otherwise /api/* fails closed (503).
-      // Local development defaults to open mode; deployed builds stay
-      // fail-closed unless this value is changed to "true".
-      ALLOW_PUBLIC_API: bindings.text(mode === "development" ? "true" : ""),
-      // Optional default domain for GET /api/generate.
-      DEFAULT_DOMAIN: bindings.text(""),
-      // Messages older than this are purged by the hourly cron trigger.
-      RETENTION_HOURS: bindings.text("24"),
+      // Workers Builds variables (or the CLI environment) supply these public
+      // text bindings at build time. Production stays closed by default.
+      ALLOW_PUBLIC_API: bindings.text(
+        process.env.ALLOW_PUBLIC_API ?? (mode === "development" ? "true" : ""),
+      ),
+      DEFAULT_DOMAIN: bindings.text(process.env.DEFAULT_DOMAIN ?? ""),
+      RETENTION_HOURS: bindings.text(process.env.RETENTION_HOURS ?? "24"),
     },
     // Preview uploads from Build Output do not support trigger definitions.
     ...(isPreview ? {} : { triggers: [triggers.scheduled({ schedule: "0 * * * *" })] }),

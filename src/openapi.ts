@@ -167,7 +167,7 @@ export const openApiSpec = {
             content: jsonContent({ $ref: "#/components/schemas/MessageList" }),
           },
           "400": {
-            description: "Invalid limit",
+            description: "Invalid inbox address or limit",
             content: jsonContent({ $ref: "#/components/schemas/Error" }),
           },
           "401": {
@@ -225,8 +225,9 @@ export const openApiSpec = {
             name: "wait",
             in: "query",
             required: false,
-            schema: { type: "integer", minimum: 0 },
-            description: "Long-poll up to 25 seconds (values above 25 are clamped).",
+            schema: { type: "number", minimum: 0, default: 0 },
+            description:
+              "Long-poll for this many seconds. Fractions are rounded down and values above 25 are clamped to 25.",
           },
           {
             name: "since",
@@ -243,7 +244,7 @@ export const openApiSpec = {
             content: jsonContent({ $ref: "#/components/schemas/Message" }),
           },
           "400": {
-            description: "Invalid wait or since parameter",
+            description: "Invalid inbox address, wait, or since parameter",
             content: jsonContent({ $ref: "#/components/schemas/Error" }),
           },
           "401": {
