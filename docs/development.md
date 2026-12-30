@@ -2,7 +2,7 @@
 
 ## Requirements
 
-Install [Vite+](https://viteplus.dev/guide/) (`vp`). The Cloudflare CLI (`cf`) is a dev dependency; always invoke it with `vp exec cf` rather than calling `cf`, `npx cf`, or `wrangler` directly.
+Install [Vite+](https://viteplus.dev/guide/) (`vp`) and use its [managed Node.js runtime](https://viteplus.dev/guide/env), as CI does. If you bring your own Node.js, check the runtime requirements of the project's Vite+ and Cloudflare CLI versions before installing. Always invoke the Cloudflare CLI with `vp exec cf`, not `cf`, `npx cf`, or `wrangler`.
 
 ## Setup
 
